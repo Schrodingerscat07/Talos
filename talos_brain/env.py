@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
-from erl.client import Action
+from erl.client import Action, ProtocolError, validate_joint_senses
 
 PROPRIO_DIM = 7          # sin/cos heading, pitch, 3x velocity, blocked
 IMAGE_HW = (60, 80)      # 160x120 camera downscaled 2x: 4x less compute, the crate stays visible
@@ -40,6 +40,17 @@ def encode_observation(observation: dict, hw=IMAGE_HW) -> tuple[np.ndarray, np.n
         1.0 if observation["contacts"]["blocked"] else 0.0,
     ], dtype=np.float32)
     return decode_rgb(observation["rgb"], hw), proprio
+
+
+def encode_motor_observation(observation: dict, channel_names, hw=IMAGE_HW):
+    """Motor policy inputs: first-person RGB, then angles and rates in the chosen channel order."""
+    joints = observation['proprioception'].get('joints')
+    validate_joint_senses(joints)
+    names = tuple(channel_names)
+    if not names or len(set(names)) != len(names) or any(n not in joints['angle_deg'] for n in names):
+        raise ProtocolError('Unknown, empty or duplicate motor policy channel selection')
+    features = [joints[field][n] for field in ('angle_deg', 'velocity_deg_s') for n in names]
+    return decode_rgb(observation['rgb'], hw), np.asarray(features, dtype=np.float32)
 
 
 def preroll_actions(seed: int, max_turn_steps=40, max_move_steps=10) -> list[Action]:

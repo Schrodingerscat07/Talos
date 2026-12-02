@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import json
 import math
+import re
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, ProxyHandler
@@ -13,6 +14,21 @@ PROTOCOL = "erl/1.0"
 
 class ProtocolError(RuntimeError):
     pass
+
+
+def validate_joint_senses(joints):
+    if (not isinstance(joints, dict) or set(joints) != {'format', 'angle_deg', 'velocity_deg_s'}
+            or joints['format'] != 'talos-joint-senses/1.0'):
+        raise ProtocolError('Invalid joint sensor format or fields')
+    angles, speeds = joints['angle_deg'], joints['velocity_deg_s']
+    if (not isinstance(angles, dict) or not isinstance(speeds, dict) or not 1 <= len(angles) <= 64
+            or angles.keys() != speeds.keys()):
+        raise ProtocolError('Joint sensor channels do not match')
+    for name in angles:
+        if not isinstance(name, str) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{0,95}', name):
+            raise ProtocolError('Invalid joint sensor channel')
+        if any(type(x) not in (float, int) or not math.isfinite(x) for x in (angles[name], speeds[name])):
+            raise ProtocolError('Invalid joint sensor reading')
 
 
 @dataclass(frozen=True)
@@ -90,8 +106,11 @@ class Client:
         if not isinstance(observation, dict) or set(observation) != {"rgb", "proprioception", "contacts"}:
             raise ProtocolError("Unexpected policy observation fields")
         proprio = observation["proprioception"]
-        if not isinstance(proprio, dict) or set(proprio) != {"heading_deg", "look_pitch_deg", "local_velocity_cm_s"}:
+        fields = {"heading_deg", "look_pitch_deg", "local_velocity_cm_s"}
+        if not isinstance(proprio, dict) or set(proprio) not in (fields, fields | {"joints"}):
             raise ProtocolError("Invalid proprioception")
+        if "joints" in proprio:
+            validate_joint_senses(proprio["joints"])
         scalars = [proprio["heading_deg"], proprio["look_pitch_deg"]]
         velocity = proprio["local_velocity_cm_s"]
         if not isinstance(velocity, list) or len(velocity) != 3:

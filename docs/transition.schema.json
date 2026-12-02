@@ -24,7 +24,16 @@
           "properties": {
             "heading_deg": {"type": "number", "minimum": -180, "maximum": 180},
             "look_pitch_deg": {"type": "number", "minimum": -70, "maximum": 70},
-            "local_velocity_cm_s": {"$ref": "#/$defs/vector"}
+            "local_velocity_cm_s": {"$ref": "#/$defs/vector"},
+            "joints": {
+              "type": "object", "additionalProperties": false,
+              "required": ["format", "angle_deg", "velocity_deg_s"],
+              "properties": {
+                "format": {"const": "talos-joint-senses/1.0"},
+                "angle_deg": {"$ref": "#/$defs/joint_values"},
+                "velocity_deg_s": {"$ref": "#/$defs/joint_values"}
+              }
+            }
           }
         },
         "contacts": {
@@ -38,11 +47,17 @@
       "required": ["position_cm", "obstacle_position_cm", "seed"],
       "properties": {
         "position_cm": {"$ref": "#/$defs/vector"},
+        "reach_target_actor_cm": {"$ref": "#/$defs/vector"},
         "obstacle_position_cm": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/vector"}]},
         "animation_state": {"type": "string"},
         "gait_phase_s": {"type": "number", "minimum": 0},
         "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
         "last_hit_actor": {"type": "string"},
+        "motor": {"type": "object"},
+        "face": {"type": "object"},
+        "left_hand_rgb": {"$ref": "#/properties/privileged/properties/observer_rgb"},
+        "right_hand_rgb": {"$ref": "#/properties/privileged/properties/observer_rgb"},
+        "face_rgb": {"$ref": "#/properties/privileged/properties/observer_rgb"},
         "observer_rgb": {
           "type": "object", "additionalProperties": false,
           "required": ["encoding", "width", "height", "data"],
@@ -52,6 +67,7 @@
     }
   },
   "$defs": {
+    "joint_values": {"type": "object", "minProperties": 1, "maxProperties": 64, "propertyNames": {"pattern": "^[A-Za-z][A-Za-z0-9_]{0,95}$"}, "additionalProperties": {"type": "number"}},
     "vector": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
     "ego_image": {
       "type": "object", "additionalProperties": false,

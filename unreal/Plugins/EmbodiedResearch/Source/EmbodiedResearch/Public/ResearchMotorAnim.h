@@ -12,6 +12,7 @@ struct FResearchMotorChannel
     int32 MeshIndex = INDEX_NONE;
     FVector Axis = FVector::ZAxisVector;
     double Limit = 30;
+    double Minimum = -30;
     double Rate = 120;
     double Degrees = 0;
 };

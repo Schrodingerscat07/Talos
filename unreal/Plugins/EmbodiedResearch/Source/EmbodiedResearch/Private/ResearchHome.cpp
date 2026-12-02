@@ -285,4 +285,6 @@ void AResearchEnvironment::UpdateAnimation()
         Skel->TickAnimation(0,false);
         Skel->RefreshBoneTransforms();
     }
+    SampleMotorSenses();
+    UpdateReachShift();
 }

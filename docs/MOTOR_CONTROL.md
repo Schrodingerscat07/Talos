@@ -1,5 +1,10 @@
 # Detailed avatar control: implementation and verification plan
 
+The owner visually accepted the left-arm movement replay on 2026-11-23.
+The dated decision is in [PHASES.md](PHASES.md).
+
+2026-11-23: Bob's opt-in 1.1 motor map now supports several rotation axes on one bone. The first left-arm sweep covered seven movements, both directions, a combined pose and return to neutral. The ranges, recordings and reproduction commands are in the [body control checklist](BODY_CONTROL_CHECKLIST.md#left-arm-implementation-and-review). Human visual review is pending.
+
 2026-11-11: the owner accepted M3a synchronized control with "pass" for run
 `20261111T151237Z_e13cab57`. See [COMBINED_CONTROL.md](COMBINED_CONTROL.md)
 for its API, evidence, accepted scope and remaining M3 work.

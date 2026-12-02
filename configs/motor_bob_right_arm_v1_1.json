@@ -1,0 +1,101 @@
+{
+  "format": "talos-motor-map/1.1",
+  "body_component": "Body",
+  "landmarks": [
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "index_01_r",
+    "middle_01_r",
+    "pinky_01_r",
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l"
+  ],
+  "channels": [
+    {
+      "name": "right_shoulder_forward",
+      "bone": "upperarm_r",
+      "axis": [
+        -0.0,
+        -0.16904178,
+        0.98560889
+      ],
+      "min_deg": -25,
+      "limit_deg": 65,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_shoulder_out",
+      "bone": "upperarm_r",
+      "axis": [
+        -0.0,
+        -0.98560889,
+        -0.16904178
+      ],
+      "min_deg": -12,
+      "limit_deg": 70,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_shoulder_twist",
+      "bone": "upperarm_r",
+      "axis": [
+        1.0,
+        -0.0,
+        -0.0
+      ],
+      "min_deg": -30,
+      "limit_deg": 30,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_elbow_bend",
+      "bone": "lowerarm_r",
+      "axis": [
+        0.0,
+        -0.01153189,
+        0.99993351
+      ],
+      "min_deg": -15,
+      "limit_deg": 75,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_forearm_turn",
+      "bone": "lowerarm_r",
+      "axis": [
+        1.0,
+        0.0,
+        -0.0
+      ],
+      "min_deg": -45,
+      "limit_deg": 45,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_wrist_bend",
+      "bone": "hand_r",
+      "axis": [
+        -0.04216349,
+        0.16268438,
+        -0.98577687
+      ],
+      "min_deg": -35,
+      "limit_deg": 35,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_wrist_radial",
+      "bone": "hand_r",
+      "axis": [
+        -0.0366269,
+        0.98573938,
+        0.16424479
+      ],
+      "min_deg": -25,
+      "limit_deg": 20,
+      "rate_deg_s": 120
+    }
+  ]
+}

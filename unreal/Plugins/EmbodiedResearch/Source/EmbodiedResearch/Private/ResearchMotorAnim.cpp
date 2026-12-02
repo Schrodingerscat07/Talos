@@ -7,21 +7,28 @@
 struct FResearchMotorProxy : FAnimSingleNodeInstanceProxy
 {
     explicit FResearchMotorProxy(UAnimInstance* Instance) : FAnimSingleNodeInstanceProxy(Instance) {}
-    TArray<FResearchMotorChannel> Snapshot;
+    // Each vector is in the local bone frame. Sum before exponentiating so
+    // simultaneous axes do not depend on the order of the JSON channels.
+    TMap<int32, FVector> RotationVectors;
     virtual void PreUpdate(UAnimInstance* Instance, float DeltaSeconds) override
     {
         FAnimSingleNodeInstanceProxy::PreUpdate(Instance, DeltaSeconds);
-        Snapshot = CastChecked<UResearchMotorAnim>(Instance)->Channels;
+        RotationVectors.Reset();
+        for (const auto& Channel : CastChecked<UResearchMotorAnim>(Instance)->Channels)
+        {
+            RotationVectors.FindOrAdd(Channel.MeshIndex, FVector::ZeroVector) +=
+                Channel.Axis * FMath::DegreesToRadians(Channel.Degrees);
+        }
     }
     virtual bool Evaluate(FPoseContext& Output) override
     {
         const bool Result = FAnimSingleNodeInstanceProxy::Evaluate(Output);
-        for (const auto& Channel : Snapshot)
+        for (const auto& Rotation : RotationVectors)
         {
-            const auto Index = Output.Pose.GetBoneContainer().MakeCompactPoseIndex(FMeshPoseBoneIndex(Channel.MeshIndex));
+            const auto Index = Output.Pose.GetBoneContainer().MakeCompactPoseIndex(FMeshPoseBoneIndex(Rotation.Key));
             if (Index.GetInt() == INDEX_NONE) continue;
             auto& Transform = Output.Pose[Index];
-            Transform.SetRotation((Transform.GetRotation() * FQuat(Channel.Axis, FMath::DegreesToRadians(Channel.Degrees))).GetNormalized());
+            Transform.SetRotation((Transform.GetRotation() * FQuat::MakeFromRotationVector(Rotation.Value)).GetNormalized());
         }
         return Result;
     }

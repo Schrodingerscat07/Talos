@@ -8,8 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from erl.client import Action, Client
-from talos_brain.env import IMAGE_HW, PROPRIO_DIM, TalosEnv, VecEnv, encode_observation, preroll_actions
+from erl.client import Action, Client, ProtocolError
+from talos_brain.env import IMAGE_HW, PROPRIO_DIM, TalosEnv, VecEnv, encode_motor_observation, encode_observation, preroll_actions
 from talos_brain.evaluate import run_policy, summarise
 from talos_brain.expert import CrateTeacher
 from talos_brain.mock_sim import MockClient
@@ -62,6 +62,30 @@ class ObservationPrivacy(unittest.TestCase):
         ia, pa = encode_observation(a["observation"]); ib, pb = encode_observation(b["observation"])
         self.assertTrue(np.array_equal(ia, ib) and np.array_equal(pa, pb))
         self.assertEqual(pa.shape, (PROPRIO_DIM,))
+
+    def test_motor_features_follow_declared_order_and_preserve_navigation_shape(self):
+        t = MockClient().reset(3)
+        obs = t['observation']
+        obs['proprioception']['joints'] = dict(format='talos-joint-senses/1.0',
+                                               angle_deg={'a': 8, 'b': -2}, velocity_deg_s={'b': 10, 'a': 20})
+        Client.validate_transition(t)
+        image, joints = encode_motor_observation(obs, ['b', 'a'])
+        self.assertEqual(image.shape, (3, *IMAGE_HW))
+        self.assertEqual(joints.tolist(), [-2, 8, 10, 20])
+        self.assertEqual(encode_observation(obs)[1].shape, (PROPRIO_DIM,))
+        for invalid in ([], ['unknown'], ['a', 'a']):
+            with self.assertRaises(ProtocolError):
+                encode_motor_observation(obs, invalid)
+
+    def test_invalid_joint_observation_is_rejected(self):
+        obs = MockClient().reset(3)
+        p = obs['observation']['proprioception']
+        valid = dict(format='talos-joint-senses/1.0', angle_deg={'a': 0}, velocity_deg_s={'a': 0})
+        for extra in (dict(format='unknown'), dict(velocity_deg_s={'b': 0}),
+                      dict(angle_deg={'a': True}), dict(angle_deg={'a': float('nan')}), dict(targets={'a': 5})):
+            p['joints'] = dict(valid, **extra)
+            with self.assertRaises(ProtocolError):
+                Client.validate_transition(obs)
 
     def test_mock_transitions_pass_real_client_validation(self):
         c = MockClient(max_steps=5)

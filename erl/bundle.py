@@ -15,6 +15,8 @@ def build(output):
     for name in directories:
         files.extend(p for p in (ROOT/name).rglob('*') if p.is_file() and p.suffix in suffixes and '__pycache__' not in p.parts)
     files+=[ROOT/'unreal/Plugins/EmbodiedResearch/EmbodiedResearch.uplugin',ROOT/'docs/PROTOCOL.md',ROOT/'docs/transition.schema.json',ROOT/'docs/WORLD.md',ROOT/'docs/PHASES.md',ROOT/'docs/MOTOR_CONTROL.md',ROOT/'docs/COMBINED_CONTROL.md']
+    files.append(ROOT/'docs/BODY_CONTROL_CHECKLIST.md')
+    files.extend(ROOT/'talos_brain'/name for name in ('__init__.py', 'env.py', 'motor_feedback.py', 'visual_reach.py', 'reach_correction.py', 'palm_reach.py', 'four_reaches.py', 'right_reaches.py'))
     entries=[];output.parent.mkdir(parents=True,exist_ok=True)
     with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as archive:
         for file in sorted(set(files)):
