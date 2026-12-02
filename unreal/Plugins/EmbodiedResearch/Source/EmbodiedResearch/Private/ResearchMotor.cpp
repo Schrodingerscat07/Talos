@@ -20,6 +20,12 @@ TArray<TSharedPtr<FJsonValue>> QuatArray(const FQuat& Q)
 {
     return {MakeShared<FJsonValueNumber>(Q.X), MakeShared<FJsonValueNumber>(Q.Y), MakeShared<FJsonValueNumber>(Q.Z), MakeShared<FJsonValueNumber>(Q.W)};
 }
+
+double RotationComponentDegrees(FQuat Delta, const FVector& Axis)
+{
+    if (Delta.W < 0) Delta = Delta * -1.0;
+    return FMath::RadiansToDegrees(Delta.ToRotationVector() | Axis);
+}
 }
 
 void AResearchEnvironment::SetupMotor()
@@ -31,29 +37,55 @@ void AResearchEnvironment::SetupMotor()
     FString Text, Format, Component;
     if (!FFileHelper::LoadFileToString(Text, *Path) || Text.Len() > 65536 ||
         !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), MotorMapping) || !MotorMapping ||
-        MotorMapping->Values.Num()!=3 || !MotorMapping->TryGetStringField(TEXT("format"), Format) || Format!=TEXT("talos-motor-map/1.0") ||
+        !MotorMapping->TryGetStringField(TEXT("format"), Format) ||
         !MotorMapping->TryGetStringField(TEXT("body_component"), Component)) return;
+    bMultiAxisMotor = Format == TEXT("talos-motor-map/1.1");
+    if ((!bMultiAxisMotor && Format != TEXT("talos-motor-map/1.0")) ||
+        MotorMapping->Values.Num() != (bMultiAxisMotor ? 4 : 3)) return;
     if (!AnimatedBody || Component!=AnimatedBody->GetName() || Profile.AnimationMode!=TEXT("clips") || Locomotion.Num()!=5 || Locomotion.Contains(nullptr))
     { MotorError=TEXT("motor_requires_selected_body_and_compatible_clips"); return; }
     const TArray<TSharedPtr<FJsonValue>>* Entries=nullptr;
     if (!MotorMapping->TryGetArrayField(TEXT("channels"), Entries) || Entries->Num()<1 || Entries->Num()>64) return;
     TArray<FResearchMotorChannel> Channels;
-    TSet<FString> Names; TSet<FName> Bones;
+    TSet<FString> Names;
+    TMap<FName, TArray<FVector>> AxesByBone;
+    if (bMultiAxisMotor)
+    {
+        const TArray<TSharedPtr<FJsonValue>>* Landmarks = nullptr;
+        if (!MotorMapping->TryGetArrayField(TEXT("landmarks"), Landmarks) || Landmarks->Num() > 64) return;
+        for (const auto& Entry : *Landmarks)
+        {
+            if (Entry->Type != EJson::String) return;
+            const FName Bone(*Entry->AsString());
+            if (AnimatedBody->GetBoneIndex(Bone) == INDEX_NONE || MotorLandmarks.Contains(Bone)) return;
+            MotorLandmarks.Add(Bone);
+        }
+    }
     for (const auto& Entry : *Entries)
     {
         if (Entry->Type!=EJson::Object) return;
         auto O=Entry->AsObject(); FResearchMotorChannel C; FString Bone;
         const TArray<TSharedPtr<FJsonValue>>* Axis=nullptr;
-        if (O->Values.Num()!=5 || !O->TryGetStringField(TEXT("name"),C.Name) || C.Name.IsEmpty() || Names.Contains(C.Name) ||
+        const bool bHasMinimum = bMultiAxisMotor && O->HasField(TEXT("min_deg"));
+        if (O->Values.Num()!=(bHasMinimum ? 6 : 5) || !O->TryGetStringField(TEXT("name"),C.Name) || C.Name.IsEmpty() || Names.Contains(C.Name.ToLower()) ||
             !O->TryGetStringField(TEXT("bone"),Bone) || !O->TryGetArrayField(TEXT("axis"),Axis) || Axis->Num()!=3 ||
             !O->HasTypedField<EJson::Number>(TEXT("limit_deg")) || !O->TryGetNumberField(TEXT("limit_deg"),C.Limit) ||
             !O->HasTypedField<EJson::Number>(TEXT("rate_deg_s")) || !O->TryGetNumberField(TEXT("rate_deg_s"),C.Rate) ||
             !FMath::IsFinite(C.Limit) || C.Limit<=0 || C.Limit>90 || !FMath::IsFinite(C.Rate) || C.Rate<=0 || C.Rate>360) return;
+        C.Minimum = -C.Limit;
+        if (bHasMinimum && (!O->HasTypedField<EJson::Number>(TEXT("min_deg")) ||
+            !O->TryGetNumberField(TEXT("min_deg"), C.Minimum) || !FMath::IsFinite(C.Minimum) ||
+            C.Minimum < -90 || C.Minimum > 0)) return;
         for(int32 I=0;I<3;++I) {double V; if((*Axis)[I]->Type!=EJson::Number || !(*Axis)[I]->TryGetNumber(V) || !FMath::IsFinite(V)) return; C.Axis[I]=V;}
         if (!FMath::IsNearlyEqual(C.Axis.SizeSquared(),1.0,0.0001)) return;
         C.Bone=FName(*Bone); C.MeshIndex=AnimatedBody->GetBoneIndex(C.Bone);
-        if(C.MeshIndex==INDEX_NONE || Bones.Contains(C.Bone)) {MotorError=TEXT("missing_or_duplicate_motor_bone");return;}
-        Names.Add(C.Name); Bones.Add(C.Bone); Channels.Add(C);
+        if (C.MeshIndex == INDEX_NONE) {MotorError=TEXT("missing_motor_bone");return;}
+        auto& Axes = AxesByBone.FindOrAdd(C.Bone);
+        for (const FVector& Existing : Axes)
+            if (!bMultiAxisMotor || FMath::Abs(Existing | C.Axis) > 0.0001)
+            {MotorError=TEXT("duplicate_or_nonorthogonal_motor_axis");return;}
+        Axes.Add(C.Axis);
+        Names.Add(C.Name.ToLower()); Channels.Add(C);
     }
     // Pin the diagnostic to LOD0 so configured finger bones cannot be dropped by
     // distance-dependent LOD selection. Other LODs require separate validation.
@@ -65,6 +97,40 @@ void AResearchEnvironment::SetupMotor()
     UpdateAnimation();
     for(const auto& C:Channels) MotorNeutral.Add(LocalRotation(AnimatedBody,C.MeshIndex));
     MotorError.Empty();
+}
+
+void AResearchEnvironment::SampleMotorSenses()
+{
+    if (!bMotorSenses || !MotorAnim || !bMultiAxisMotor ||
+        MotorNeutral.Num() != MotorAnim->Channels.Num()) return;
+    const bool bReset = StepIndex == 0 || SensedAngles.Num() != MotorNeutral.Num();
+    SensedAngles.SetNumZeroed(MotorNeutral.Num());
+    SensedVelocities.SetNumZeroed(MotorNeutral.Num());
+    for (int32 I = 0; I < MotorNeutral.Num(); ++I)
+    {
+        const auto& C = MotorAnim->Channels[I];
+        const FQuat Actual = LocalRotation(AnimatedBody, C.MeshIndex);
+        const double Angle = RotationComponentDegrees((MotorNeutral[I].Inverse() * Actual).GetNormalized(), C.Axis);
+        SensedVelocities[I] = bReset ? 0 : (Angle - SensedAngles[I]) / StepSeconds;
+        SensedAngles[I] = Angle;
+    }
+}
+
+TSharedRef<FJsonObject> AResearchEnvironment::JointObservation() const
+{
+    auto Joints = MakeShared<FJsonObject>();
+    auto Angles = MakeShared<FJsonObject>();
+    auto Velocities = MakeShared<FJsonObject>();
+    for (int32 I = 0; I < SensedAngles.Num(); ++I)
+    {
+        const FString& Name = MotorAnim->Channels[I].Name;
+        Angles->SetNumberField(Name, SensedAngles[I]);
+        Velocities->SetNumberField(Name, SensedVelocities[I]);
+    }
+    Joints->SetStringField(TEXT("format"), TEXT("talos-joint-senses/1.0"));
+    Joints->SetObjectField(TEXT("angle_deg"), Angles);
+    Joints->SetObjectField(TEXT("velocity_deg_s"), Velocities);
+    return Joints;
 }
 
 TSharedRef<FJsonObject> AResearchEnvironment::DescribeMotor() const
@@ -80,6 +146,17 @@ TSharedRef<FJsonObject> AResearchEnvironment::DescribeMotor() const
     D->SetNumberField(TEXT("forced_lod"),0);
     D->SetStringField(TEXT("episode_id"),Episode); D->SetNumberField(TEXT("step_index"),StepIndex);
     if(MotorMapping) D->SetObjectField(TEXT("mapping"),MotorMapping);
+    if (bMultiAxisMotor && MotorAnim)
+    {
+        auto Points = MakeShared<FJsonObject>();
+        for (const FName& Bone : MotorLandmarks)
+        {
+            const FVector P = GetActorTransform().InverseTransformPosition(AnimatedBody->GetBoneLocation(Bone));
+            Points->SetArrayField(Bone.ToString(), {MakeShared<FJsonValueNumber>(P.X),
+                MakeShared<FJsonValueNumber>(P.Y), MakeShared<FJsonValueNumber>(P.Z)});
+        }
+        D->SetObjectField(TEXT("landmarks_actor_cm"), Points);
+    }
     TArray<TSharedPtr<FJsonValue>> Values;
     if(MotorAnim) for(int32 I=0;I<MotorAnim->Channels.Num();++I)
     {
@@ -90,9 +167,16 @@ TSharedRef<FJsonObject> AResearchEnvironment::DescribeMotor() const
         O->SetArrayField(TEXT("evaluated_local_quat_xyzw"),QuatArray(Actual));
         if(MotorNeutral.IsValidIndex(I))
         {
-            const FQuat Delta=(MotorNeutral[I].Inverse()*Actual).GetNormalized();
+            FQuat Delta=(MotorNeutral[I].Inverse()*Actual).GetNormalized();
             O->SetArrayField(TEXT("neutral_local_quat_xyzw"),QuatArray(MotorNeutral[I]));
-            O->SetNumberField(TEXT("measured_axis_delta_deg"),FRotator::NormalizeAxis(FMath::RadiansToDegrees(2*FMath::Atan2(FVector(Delta.X,Delta.Y,Delta.Z)|C.Axis,Delta.W))));
+            if (bMultiAxisMotor)
+            {
+                O->SetNumberField(TEXT("measured_axis_delta_deg"), RotationComponentDegrees(Delta, C.Axis));
+                const FQuat BoneInActor = GetActorQuat().Inverse() * AnimatedBody->GetBoneQuaternion(C.Bone);
+                O->SetArrayField(TEXT("evaluated_actor_quat_xyzw"), QuatArray(BoneInActor));
+            }
+            else
+                O->SetNumberField(TEXT("measured_axis_delta_deg"),FRotator::NormalizeAxis(FMath::RadiansToDegrees(2*FMath::Atan2(FVector(Delta.X,Delta.Y,Delta.Z)|C.Axis,Delta.W))));
         }
         Values.Add(MakeShared<FJsonValueObject>(O));
     }
@@ -113,7 +197,7 @@ bool AResearchEnvironment::ApplyMotor(const TSharedPtr<FJsonObject>& Data, FStri
     for(const auto& C:MotorAnim->Channels)
     {
         double V;
-        if(!(*Targets)->HasTypedField<EJson::Number>(C.Name) || !(*Targets)->TryGetNumberField(C.Name,V) || !FMath::IsFinite(V) || FMath::Abs(V)>C.Limit) return false;
+        if(!(*Targets)->HasTypedField<EJson::Number>(C.Name) || !(*Targets)->TryGetNumberField(C.Name,V) || !FMath::IsFinite(V) || V<C.Minimum || V>C.Limit) return false;
         if(FMath::Abs(V-C.Degrees)>C.Rate*StepSeconds+0.00001) {Error=TEXT("motor_rate_limit_exceeded");return false;}
         Values.Add(V);
     }

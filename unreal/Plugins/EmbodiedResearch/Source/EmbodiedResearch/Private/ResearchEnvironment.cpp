@@ -13,6 +13,7 @@
 #include "Animation/AnimInstance.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Components/PointLightComponent.h"
 #include "Engine/PointLight.h"
 #include "Engine/DirectionalLight.h"
@@ -204,6 +205,51 @@ void AResearchEnvironment::BeginPlay()
     SetupAnimation();
     SetupMotor();
     SetupFace();
+    bMotorSenses = FParse::Param(FCommandLine::Get(), TEXT("ERLMotorSenses"));
+    if (bMotorSenses && (!bMultiAxisMotor || !MotorAnim || !MotorError.IsEmpty()))
+    {
+        UE_LOG(LogTemp, Error, TEXT("ERLMotorSenses requires a ready 1.1 motor map"));
+        return;
+    }
+    if (bMotorSenses)
+    {
+        Eye->HiddenComponents.Remove(TWeakObjectPtr<UPrimitiveComponent>(AnimatedBody.Get()));
+        // Bob's body has cutouts under the outfit. Render its clothing in the eye capture too.
+        TArray<USkeletalMeshComponent*> Wearables;
+        Avatar->GetComponents(Wearables);
+        for (USkeletalMeshComponent* Component : Wearables)
+        {
+            const USkeletalMesh* Mesh = Component->GetSkeletalMeshAsset();
+            if (Mesh && Mesh->GetPathName().Contains(TEXT("/Clothing/")))
+                Eye->HiddenComponents.Remove(TWeakObjectPtr<UPrimitiveComponent>(Component));
+        }
+    }
+    bHumanDistance = FParse::Param(FCommandLine::Get(), TEXT("ERLHumanDistance"));
+    bShiftReachTarget = FParse::Param(FCommandLine::Get(), TEXT("ERLShiftReachTarget"));
+    if (bHumanDistance || bShiftReachTarget || FParse::Param(FCommandLine::Get(), TEXT("ERLReachTarget")))
+    {
+        bRightReachTarget = !MotorLandmarks.Contains(FName(TEXT("middle_01_l"))) &&
+                            MotorLandmarks.Contains(FName(TEXT("middle_01_r")));
+        if ((bHumanDistance && (!bRightReachTarget || bShiftReachTarget)) || !bMotorSenses || !bRGB || (!bRightReachTarget && !MotorLandmarks.Contains(FName(TEXT("middle_01_l")))))
+        {
+            UE_LOG(LogTemp, Error, TEXT("Reach target requires rendered left-hand motor senses"));
+            return;
+        }
+        UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, bHumanDistance ? TEXT("/Engine/BasicShapes/Cube.Cube") : TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+        UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+        if (!Sphere || !Base) { UE_LOG(LogTemp, Error, TEXT("Missing reach target assets")); return; }
+        ReachTarget = NewObject<UStaticMeshComponent>(this, TEXT("LeftHandReachTarget"));
+        ReachTarget->SetupAttachment(Body);
+        ReachTarget->SetStaticMesh(Sphere);
+        ReachTarget->SetRelativeScale3D(bHumanDistance ? FVector(.025,.055,.08) : FVector(0.06)); // Engine sphere diameter is 100 cm.
+        ReachTarget->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        ReachTarget->SetCastShadow(false);
+        auto* Material = UMaterialInstanceDynamic::Create(Base, ReachTarget);
+        Material->SetVectorParameterValue(TEXT("Color"), FLinearColor(1, 0, 1));
+        ReachTarget->SetMaterial(0, Material);
+        AddInstanceComponent(ReachTarget);
+        ReachTarget->RegisterComponent();
+    }
     if(Profile.bProvided) ObserverEye->PostProcessSettings.AutoExposureBias=Profile.ObserverExposure;
     if (bRGB)
     {
@@ -309,8 +355,34 @@ void AResearchEnvironment::ResetState(int32 InSeed)
     FRandomStream Random(Seed);
     if(Obstacle) Obstacle->SetActorLocation(WorldName==TEXT("room") ? FVector(220,Random.FRandRange(-200,200),60) : FVector(220,Random.FRandRange(100,200),35));
     SetActorLocationAndRotation(Profile.Spawn,FRotator(0,Profile.Heading,0),false,nullptr,ETeleportType::TeleportPhysics);
-    Eye->SetRelativeRotation(FRotator::ZeroRotator);
-    Heading=Profile.Heading;Pitch=0;
+    Heading=Profile.Heading;
+    Pitch=bMotorSenses ? -52.0f : 0.0f;
+    Eye->SetRelativeRotation(FRotator(Pitch,0,0));
+    if (ReachTarget)
+    {
+        // Stationary sites on the calibrated left-arm workspace. Fifth condition is a blank trial.
+        static const FVector Sites[] = {{53,-15,11}, {64,-23,26}, {67,-10,32}, {59,-33,21}};
+        static const FVector RightPlane[] = {{53,-15,26}, {64,-23,26}, {60,-13,26}, {60,-33,26}};
+        const FVector* Locations = bRightReachTarget && bShiftReachTarget ? RightPlane : Sites;
+        int32 Site = Seed % (UE_ARRAY_COUNT(Sites) + 1);
+        if (bShiftReachTarget)
+        {
+            // Same start with two possible destinations, reciprocal jumps and a stationary control.
+            static const int32 Start[] = {1, 1, 2, 3, 1};
+            static const int32 End[]   = {2, 3, 3, 2, 1};
+            const int32 Trial = Seed % UE_ARRAY_COUNT(Start);
+            Site = Start[Trial];
+            ReachDestination = Locations[End[Trial]];
+            bReachShiftPending = Site != End[Trial];
+        }
+        ReachTarget->SetVisibility(Site < UE_ARRAY_COUNT(Sites));
+        if (ReachTarget->IsVisible())
+        {
+            // Preserve the reference room targets when Bob changes stance for the right arm.
+            if (bRightReachTarget) ReachTarget->SetWorldLocation(FVector(0,0,89) + Locations[Site]);
+            else ReachTarget->SetRelativeLocation(Sites[Site]);
+        }
+    }
     LastVelocity = FVector::ZeroVector;
     StepIndex = 0;
     bBlocked = false;
@@ -318,8 +390,52 @@ void AResearchEnvironment::ResetState(int32 InSeed)
     Episode = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower);
     GaitPhase=0;
     if(MotorAnim) for(auto& C:MotorAnim->Channels) C.Degrees=0;
+    if (bHumanDistance && MotorAnim)
+        for (auto& C : MotorAnim->Channels)
+        {
+            if (C.Name == TEXT("right_shoulder_forward")) C.Degrees = -25;
+            if (C.Name == TEXT("right_elbow_bend")) C.Degrees = 75;
+            if (C.Name == TEXT("right_wrist_bend")) C.Degrees = 25;
+        }
     if(FaceAnim) for(auto& C:FaceAnim->Channels) C.Value=0;
     UpdateAnimation();
+    if (bHumanDistance && ReachTarget)
+    {
+        HumanStartWrist = AnimatedBody->GetBoneLocation(TEXT("hand_r"));
+        const FVector Start = (AnimatedBody->GetBoneLocation(TEXT("thumb_03_r")) +
+                               AnimatedBody->GetBoneLocation(TEXT("index_03_r"))) * .5;
+        HumanOnsetStep = -1;
+        ReachTarget->SetVisibility(true);
+        ReachTarget->SetWorldLocation(Start + GetActorForwardVector() * (Seed % 5 == 4 ? 40. : 30.) + FVector(0,0,4));
+    }
+}
+
+void AResearchEnvironment::UpdateReachShift()
+{
+    if (bHumanDistance && ReachTarget)
+    {
+        if (StepIndex <= 0) return;
+        if (HumanOnsetStep == -1 && FVector::Dist(HumanStartWrist, AnimatedBody->GetBoneLocation(TEXT("hand_r"))) > .1)
+            HumanOnsetStep = StepIndex;
+        const int32 Delay = Seed % 5;
+        if (HumanOnsetStep >= 0 && Delay >= 1 && Delay <= 3 && StepIndex == HumanOnsetStep + Delay)
+        {
+            ReachTarget->AddWorldOffset(GetActorForwardVector() * 10.);
+            HumanOnsetStep = -2;
+        }
+        return;
+    }
+    if (!ReachTarget || !bReachShiftPending) return;
+    const double Remaining = FVector::Distance(AnimatedBody->GetBoneLocation(bRightReachTarget ? TEXT("middle_01_r") : TEXT("middle_01_l")),
+                                               ReachTarget->GetComponentLocation());
+    if (StepIndex == 0)
+        ReachHalfDistance = Remaining * 0.5;
+    else if (Remaining <= ReachHalfDistance)
+    {
+        if (bRightReachTarget) ReachTarget->SetWorldLocation(FVector(0,0,89) + ReachDestination);
+        else ReachTarget->SetRelativeLocation(ReachDestination);
+        bReachShiftPending = false;
+    }
 }
 
 TSharedRef<FJsonObject> AResearchEnvironment::Describe() const
@@ -342,6 +458,7 @@ TSharedRef<FJsonObject> AResearchEnvironment::Describe() const
     D->SetStringField(TEXT("engine_version"),FEngineVersion::Current().ToString());
     if(bMotorRequested && (!MotorAnim || !MotorError.IsEmpty())) D->SetBoolField(TEXT("ready"),false);
     if(bFaceRequested && (!FaceAnim || !FaceError.IsEmpty())) D->SetBoolField(TEXT("ready"),false);
+    if(bMotorSenses) D->SetStringField(TEXT("motor_senses"),TEXT("talos-joint-senses/1.0"));
     D->SetStringField(TEXT("timing"),TEXT("command_stepped_kinematics_not_physics_lockstep"));
     D->SetStringField(TEXT("units"),TEXT("centimeters_degrees_seconds"));
     D->SetNumberField(TEXT("step_seconds"),StepSeconds);
@@ -350,6 +467,8 @@ TSharedRef<FJsonObject> AResearchEnvironment::Describe() const
     D->SetBoolField(TEXT("avatar_loaded"),bAvatarLoaded);
     D->SetNumberField(TEXT("avatar_yaw_offset_deg"),Avatar ? Avatar->GetRootComponent()->GetRelativeRotation().Yaw : 0);
     D->SetBoolField(TEXT("rgb_available"),bRGB);
+    if (ReachTarget) D->SetStringField(TEXT("reach_task"), bHumanDistance ? TEXT("talos-human-distance/1.0") : bShiftReachTarget
+        ? (bRightReachTarget ? TEXT("talos-right-hand-reach-shift/1.0") : TEXT("talos-left-hand-reach-shift/1.0")) : (bRightReachTarget ? TEXT("talos-right-hand-reach/1.0") : TEXT("talos-left-hand-reach/1.0")));
     D->SetNumberField(TEXT("rgb_width"),160);
     D->SetNumberField(TEXT("rgb_height"),120);
     D->SetNumberField(TEXT("eye_exposure_bias"),Eye->PostProcessSettings.AutoExposureBias);
@@ -392,6 +511,7 @@ TSharedRef<FJsonObject> AResearchEnvironment::Observe()
     P->SetNumberField(TEXT("heading_deg"),Heading);
     P->SetNumberField(TEXT("look_pitch_deg"),Pitch);
     P->SetArrayField(TEXT("local_velocity_cm_s"),Vec(GetActorRotation().UnrotateVector(LastVelocity)));
+    if(bMotorSenses) P->SetObjectField(TEXT("joints"),JointObservation());
     O->SetObjectField(TEXT("proprioception"),P);
     auto C = MakeShared<FJsonObject>();
     C->SetBoolField(TEXT("blocked"),bBlocked);
@@ -420,6 +540,8 @@ TSharedRef<FJsonObject> AResearchEnvironment::Observe()
     if(Obstacle) Debug->SetArrayField(TEXT("obstacle_position_cm"),Vec(Obstacle->GetActorLocation()));
     else Debug->SetField(TEXT("obstacle_position_cm"),MakeShared<FJsonValueNull>());
     Debug->SetNumberField(TEXT("seed"),Seed);
+    if (ReachTarget && ReachTarget->IsVisible())
+        Debug->SetArrayField(TEXT("reach_target_actor_cm"), Vec(ReachTarget->GetRelativeLocation()));
     Debug->SetStringField(TEXT("last_hit_actor"),LastHitActor);
     Debug->SetStringField(TEXT("animation_state"),AnimationState);
     Debug->SetNumberField(TEXT("gait_phase_s"),GaitPhase);
@@ -427,7 +549,18 @@ TSharedRef<FJsonObject> AResearchEnvironment::Observe()
     if(bFaceRequested) Debug->SetObjectField(TEXT("face"),DescribeFace());
     if (bRGB && ObserverImage)
     {
-        if(MotorAnim && MotorAnim->Channels.Num())
+        if (MotorAnim && !FaceAnim && !MotorLandmarks.IsEmpty())
+        {
+            FBox Bounds(ForceInit);
+            for (const FName& Bone : MotorLandmarks)
+                Bounds += AnimatedBody->GetBoneLocation(Bone);
+            const FVector Focus = Bounds.GetCenter();
+            const double Distance = FMath::Max(100.0, 4.0 * Bounds.GetExtent().Size());
+            const FVector Direction = GetActorQuat().RotateVector(FVector(1, bRightReachTarget ? 0.65 : -0.65, 0.18).GetSafeNormal());
+            ObserverEye->SetWorldLocationAndRotation(Focus + Direction * Distance, (-Direction).Rotation());
+            ObserverEye->FOVAngle = 45;
+        }
+        else if(MotorAnim && MotorAnim->Channels.Num())
         {
             const bool bHandView=MotorAnim->Channels.Last().Bone.ToString().StartsWith(TEXT("hand_"));
             const bool bLowerView=MotorAnim->Channels.Last().Bone==FName(TEXT("pelvis"));
