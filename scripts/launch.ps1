@@ -6,7 +6,10 @@ param(
     [switch]$Headless,
     [switch]$Offscreen,
     [string]$MotorMap,
-    [string]$FaceMap
+    [string]$FaceMap,
+    [switch]$MotorSenses,
+    [switch]$ReachTarget,
+    [switch]$ShiftReachTarget
 )
 $ErrorActionPreference='Stop'
 $taskRoot=Split-Path -Parent $PSScriptRoot
@@ -17,6 +20,9 @@ try {
     if($Offscreen){$taskArguments+='--offscreen'}
     if($MotorMap){$taskArguments+=@('--motor-map',$MotorMap)}
     if($FaceMap){$taskArguments+=@('--face-map',$FaceMap)}
+    if($MotorSenses){$taskArguments+='--motor-senses'}
+    if($ReachTarget){$taskArguments+='--reach-target'}
+    if($ShiftReachTarget){$taskArguments+='--shift-reach-target'}
     & python @taskArguments
     if($LASTEXITCODE -ne 0){throw 'Instance launch failed'}
 } finally {Pop-Location}

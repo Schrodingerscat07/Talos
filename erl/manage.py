@@ -56,7 +56,7 @@ def inspect_inputs(profile,engine,allow_unprepared=False):
         if file is None or not file.is_file(): raise ConfigError(f'Asset file missing/unmounted: {asset} ({file})')
     return version
 
-def launch(profile_path,machine_path,name='default',port=8765,headless=False,offscreen=False,motor_map=None,face_map=None):
+def launch(profile_path,machine_path,name='default',port=8765,headless=False,offscreen=False,motor_map=None,face_map=None,motor_senses=False,reach_target=False,shift_reach_target=False,human_distance=False):
     if os.name!='nt': raise ConfigError('Launcher is Windows-only; source portability has not been validated')
     if type(port) is not int or not 1024<=port<=65535: raise ConfigError('Port must be 1024..65535')
     profile,engine=resolve(profile_path,machine_path)
@@ -73,6 +73,14 @@ def launch(profile_path,machine_path,name='default',port=8765,headless=False,off
         try: motor_document=validate_mapping(read_json(motor_map))
         except ValueError as exc: raise ConfigError(str(exc)) from exc
         if profile['avatar']['animation']['mode']!='clips': raise ConfigError('Motor diagnostic requires compatible clips')
+    if motor_senses and (motor_document is None or motor_document['format'] != 'talos-motor-map/1.1'):
+        raise ConfigError('Motor senses require a version 1.1 motor map')
+    marks = motor_document.get('landmarks', []) if motor_document else []
+    right_reach = 'middle_01_r' in marks and 'middle_01_l' not in marks
+    if human_distance and (not right_reach or shift_reach_target or reach_target): raise ConfigError('Human distance requires an isolated right arm and separate fixture')
+    if (human_distance or reach_target or shift_reach_target) and (headless or not motor_senses or
+            ('middle_01_l' not in marks and not right_reach)):
+        raise ConfigError('The reach target requires rendered motor senses and a supported hand landmark')
     binary=ROOT/'unreal/ResearchHarness/Binaries/Win64/UnrealEditor-EmbodiedResearch.dll'
     if not binary.is_file(): raise ConfigError('Build scripts/build.ps1 first')
     directory=instance_dir(name);directory.mkdir(parents=True,exist_ok=True)
@@ -98,6 +106,10 @@ def launch(profile_path,machine_path,name='default',port=8765,headless=False,off
               '-ExecCmds=sg.ViewDistanceQuality 1,sg.ShadowQuality 1,sg.PostProcessQuality 0,sg.TextureQuality 1,r.RayTracing.ForceAllRayTracingEffects 0,r.DynamicGlobalIlluminationMethod 0,r.ReflectionMethod 0,t.MaxFPS '+str(profile['render']['max_fps']),f'-abslog={log}']
         if headless: args.append('-NullRHI')
         if offscreen: args.append('-RenderOffscreen')
+        if motor_senses: args.append('-ERLMotorSenses')
+        if human_distance: args.append('-ERLHumanDistance')
+        if reach_target: args.append('-ERLReachTarget')
+        if shift_reach_target: args.append('-ERLShiftReachTarget')
         if motor_document is not None:
             motor_snapshot=directory/('motor-'+fingerprint(motor_document)+'.json')
             motor_snapshot.write_bytes(encoded(motor_document))
@@ -113,6 +125,10 @@ def launch(profile_path,machine_path,name='default',port=8765,headless=False,off
         if motor_document is not None:
             info['motor_map_snapshot']=str(motor_snapshot)
             info['motor_map_sha256']=fingerprint(motor_document)
+            if motor_senses: info['motor_senses']='talos-joint-senses/1.0'
+            if human_distance: info['reach_task']='talos-human-distance/1.0'
+            if reach_target: info['reach_task']='talos-right-hand-reach/1.0' if right_reach else 'talos-left-hand-reach/1.0'
+            if shift_reach_target: info['reach_task']='talos-right-hand-reach-shift/1.0' if right_reach else 'talos-left-hand-reach-shift/1.0'
         if face_document is not None:
             info['face_map_snapshot']=str(face_snapshot);info['face_map_sha256']=fingerprint(face_document)
         try: write_json(directory/'state.json',info)
@@ -177,12 +193,16 @@ def main():
     p.add_argument('--headless',action='store_true');p.add_argument('--offscreen',action='store_true')
     p.add_argument('--motor-map',type=Path,help='Opt-in motor mapping; owns this instance action clock')
     p.add_argument('--face-map',type=Path,help='Opt-in normalized facial curve mapping')
+    p.add_argument('--motor-senses',action='store_true',help='Expose evaluated joint motion and show the controlled body in the downward-facing eye camera')
     p.add_argument('--full',action='store_true');p.add_argument('--output',type=Path)
+    p.add_argument('--reach-target',action='store_true',help='Enable the four visible left-hand reach sites and blank control')
+    p.add_argument('--human-distance',action='store_true')
+    p.add_argument('--shift-reach-target',action='store_true',help='Relocate the target at half the initial hand-to-target distance')
     args=p.parse_args()
     if args.command=='stop': result=stop(args.instance)
     elif args.command=='status':
         s=state(args.instance);result={k:v for k,v in s.items() if k not in ('command','token_file')};result['process_alive']=process_alive(s['pid'])
-    elif args.command=='launch': result=launch(args.profile,args.machine,args.instance,args.port,args.headless,args.offscreen,args.motor_map,args.face_map)
+    elif args.command=='launch': result=launch(args.profile,args.machine,args.instance,args.port,args.headless,args.offscreen,args.motor_map,args.face_map,args.motor_senses,args.reach_target,args.shift_reach_target,args.human_distance)
     elif args.command=='export-layout':
         from copy import deepcopy
         from .config import validate

@@ -1,7 +1,7 @@
 """Atomic body-and-face commands sharing one simulation clock."""
 import math
 from .client import ProtocolError
-from .motor import validate_mapping as motor_mapping
+from .motor import valid_target, validate_mapping as motor_mapping
 from .face import validate_mapping as face_mapping
 
 
@@ -20,13 +20,13 @@ class ControlClient:
         c = self.client
         if c.episode is None or c.index is None or c.uncertain or c.done:
             raise ProtocolError('Reset required before combined commands')
-        body = {x['name']: x['limit_deg'] for x in self.motor['channels']}
+        body = {x['name']: x for x in self.motor['channels']}
         face = {x['name'] for x in self.face['channels']}
         if not isinstance(motor_targets_deg, dict) or set(motor_targets_deg) != set(body):
             raise ValueError('Supply all body channels')
         if not isinstance(face_targets, dict) or set(face_targets) != face:
             raise ValueError('Supply all face channels')
-        if any(type(v) not in (int, float) or not math.isfinite(v) or abs(v)>body[k] for k,v in motor_targets_deg.items()):
+        if any(not valid_target(body[k], v) for k, v in motor_targets_deg.items()):
             raise ValueError('Invalid body target')
         if any(type(v) not in (int, float) or not math.isfinite(v) or not 0<=v<=1 for v in face_targets.values()):
             raise ValueError('Invalid face target')
