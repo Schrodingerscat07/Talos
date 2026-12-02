@@ -64,7 +64,7 @@ def checks(client, motor):
             'persistence': True, 'neutral_reset': True}
 
 
-def write_report(path, frames):
+def write_report(path, frames, *, arm=False):
     data = json.dumps(frames).replace('<', '\\u003c')
     template = '''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -91,6 +91,33 @@ let timer;slider.oninput=draw;document.querySelector('#play').onclick=()=>{if(ti
     stage='M1d' if lower else ('M1c' if upper else ('M1b' if frames and len(frames[0]['channels'])>2 else 'M1a'))
     if lower: template=template.replace('Finger & wrist control','Lower-body joint control').replace('Hand control','Lower-body control').replace('Unreal close-up of the controlled hand','Unreal full-body pose diagnostic').replace('Inspect finger direction, wrist deformation and neutral reset.', 'Inspect hips, knees, ankles, toes and neutral return. Foot contact and balance are not constrained in this pose test.')
     if upper: template=template.replace('Finger & wrist control','Upper-body joint control').replace('Hand control','Upper-body control').replace('Unreal close-up of the controlled hand','Unreal view of the controlled avatar').replace('Inspect finger direction, wrist deformation and neutral reset.', 'Inspect shoulders, elbows, spine, neck, head and neutral reset.')
+    if arm:
+        stage = 'Left arm'
+        template = (template.replace('Finger & wrist control', 'Left arm · seven movements')
+                    .replace('Hand control', 'Left arm control')
+                    .replace('Unreal close-up of the controlled hand', 'Bob moving his left arm')
+                    .replace('Inspect finger direction, wrist deformation and neutral reset.',
+                             'Inspect each movement, the combined pose and the return to neutral.'))
+        template = template.replace('<section><img', '<section><label>Jump to a pose <select id="pose"></select></label><img')
+        template = template.replace('let timer;', """
+const poses = document.querySelector('#pose');
+for (let i = 0; i < frames.length; i++) {
+  const f = frames[i];
+  if (i + 1 < frames.length && frames[i + 1].label === f.label) continue;
+  if (f.label === 'Neutral' && i !== 0 && i !== frames.length - 1) continue;
+  const active = f.channels.filter(c => c.requested_deg !== 0);
+  const amount = active.length === 1 ? ' (' + active[0].requested_deg + '°)' : '';
+  poses.add(new Option(f.label + amount + ' · frame ' + i, i));
+}
+poses.onchange = () => { slider.value = poses.value; draw(); };
+let timer;""")
+    if frames and 'ego' in frames[0]:
+        template = template.replace('<img id="frame"', '<div class="views"><figure><figcaption>Bob’s first-person input · 160 × 120</figcaption><img id="ego" alt="Bob’s view"></figure><figure><figcaption>Observer view</figcaption><img id="frame"')
+        template = template.replace('><input aria-label="Recorded frame"', '></figure></div><input aria-label="Recorded frame"')
+        template = template.replace('</style>', '.views{display:grid;grid-template-columns:1fr 1fr;gap:12px}.views figure{margin:12px 0}.views figcaption{margin:4px 0}#ego{image-rendering:pixelated}@media(max-width:600px){.views{grid-template-columns:1fr}}</style>')
+        template = template.replace("document.querySelector('#frame').src=f.image;", "document.querySelector('#frame').src=f.image;document.querySelector('#ego').src=f.ego;")
+        template = template.replace('<th>Measured</th>', '<th>Policy angle</th><th>Policy rate</th>')
+        template = template.replace("c.measured_axis_delta_deg.toFixed(1)+'°'", "f.joints.angle_deg[c.name].toFixed(1)+'°',f.joints.velocity_deg_s[c.name].toFixed(1)+'°/s'")
     (path/'report.html').write_text(template.replace('M1a',stage).replace('DATA', data), encoding='utf-8')
 
 
@@ -98,7 +125,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--instance', default='bob-motor')
     parser.add_argument('--runs', type=Path, default=Path('runs/motor'))
-    parser.add_argument('--sweep-all', action='store_true', help='Isolate every configured channel then combine finger joints')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--sweep-all', action='store_true', help='Isolate every configured channel then combine finger joints')
+    mode.add_argument('--arm-sweep', action='store_true', help='Check calibrated left arm rotations and anatomical landmark movement')
     parser.add_argument('--combined-deg', type=float, default=10, help='Magnitude of the final combined pose sweep')
     args = parser.parse_args()
     client = client_for(args.instance)
@@ -106,13 +135,22 @@ def main():
     if not spec.get('ready') or not spec.get('rgb_available'):
         raise RuntimeError('A ready rendered motor instance is required')
     motor = MotorClient(client)
-    if not args.sweep_all and [c['name'] for c in motor.mapping['channels']] != ['left_index_proximal', 'left_wrist']:
+    arm_commands = []
+    if args.arm_sweep:
+        from .arm_review import check_landmarks, sequence as arm_sequence
+        arm_commands = list(arm_sequence(motor.mapping))
+        if spec['max_steps'] < len(arm_commands):
+            raise ValueError('Profile horizon too short for arm sweep')
+    if not args.sweep_all and not args.arm_sweep and [c['name'] for c in motor.mapping['channels']] != ['left_index_proximal', 'left_wrist']:
         raise RuntimeError('This finite acceptance sequence requires the two-channel hand template')
     path = args.runs/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_'+uuid.uuid4().hex[:8])
     (path/'frames').mkdir(parents=True)
     provenance = runtime_provenance(args.instance)
     provenance.update(policy='scripted_motor_acceptance_v1', learning=False,
                       assistance=['frozen supplied idle pose', 'local joint offsets', 'avatar post-process', 'LOD0'])
+    if spec.get('motor_senses'):
+        provenance['assistance'].extend(['downward first-person camera, selected body and avatar clothing visible',
+                                         'ideal evaluated joint angles and 0.1-second finite differences'])
     source = Path(provenance['source_bundle']['path'])
     (path/'source.zip').write_bytes(source.read_bytes())
     provenance['source_bundle']['path'] = 'source.zip'
@@ -122,11 +160,14 @@ def main():
         (path/'manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
     save_manifest()
     frames=[]
+    previous_angles = None
+    neutral_landmarks = {}
     try:
         manifest['checks'] = checks(client, motor)
         (path/'rig.json').write_text(json.dumps(client.request('rig'), indent=2))
         with (path/'transitions.jsonl').open('w', encoding='utf-8') as stream:
             def record(transition, targets, label):
+                nonlocal previous_angles
                 row=deepcopy(transition)
                 for holder, key, prefix, size in [(row['observation'],'rgb','ego',(160,120)),
                                                   (row['privileged'],'observer_rgb','hand',(640,480))]:
@@ -136,13 +177,44 @@ def main():
                     holder[key]={'path':name,'sha256':hashlib.sha256(png).hexdigest()}
                 row['motor_action']=targets; row['label']=label
                 stream.write(json.dumps(row,allow_nan=False)+'\n'); stream.flush()
-                channels=row['privileged']['motor']['channels']
+                state = row['privileged']['motor']
+                channels=state['channels']
                 frames.append({'step':row['step_index'],'image':row['privileged']['observer_rgb']['path'],
                                'label':label,'channels':channels})
+                if spec.get('motor_senses'):
+                    from .motor_verify import check_joint_sample
+                    previous_angles = check_joint_sample(row['observation'], channels, previous_angles, spec['step_seconds'])
+                    frames[-1].update(ego=row['observation']['rgb']['path'], joints=row['observation']['proprioception']['joints'])
                 for c in channels:
-                    if abs(c['measured_axis_delta_deg']-c['requested_deg'])>1:
+                    if not abs(c['measured_axis_delta_deg']-c['requested_deg'])<=1:
                         raise AssertionError(f"Pose mismatch: {c}")
+                if args.arm_sweep:
+                    points = state['landmarks_actor_cm']
+                    if targets is None:
+                        neutral_landmarks.update(points)
+                    else:
+                        check_landmarks(neutral_landmarks, points, targets)
             record(motor.reset(),None,'Neutral')
+            for targets, label in arm_commands:
+                record(motor.step(targets), targets, label)
+                # At the negative endpoint a further degree is within the rate
+                # budget but must fail the asymmetric position limit atomically.
+                channel = motor.mapping['channels'][0]
+                if targets[channel['name']] == channel['min_deg'] and 'asymmetric_limit' not in manifest['checks']:
+                    before = client.request('motor')
+                    invalid = dict(targets)
+                    invalid[channel['name']] -= 1
+                    try:
+                        client.request('motor/step', dict(format='talos-motor-command/1.0', episode_id=client.episode,
+                                                          expected_step=client.index, targets_deg=invalid))
+                    except ProtocolError as exc:
+                        if 'HTTP 400:' not in str(exc):
+                            raise
+                    else:
+                        raise AssertionError('Native adapter accepted a target below the minimum')
+                    if client.request('motor') != before:
+                        raise AssertionError('Rejected arm target changed motor state')
+                    manifest['checks']['asymmetric_limit'] = True
             if args.sweep_all:
                 zero={c['name']:0 for c in motor.mapping['channels']}
                 for name in zero:
@@ -159,17 +231,22 @@ def main():
                 sequence.extend([(0,v,'Wrist')]*3)
             for v in [10,20,10,0]:
                 sequence.extend([(v,v,'Combined')]*3)
-            for finger,wrist,label in ([] if args.sweep_all else sequence):
+            for finger,wrist,label in ([] if args.sweep_all or args.arm_sweep else sequence):
                 targets={'left_index_proximal':finger,'left_wrist':wrist}
                 record(motor.step(targets),targets,label)
         manifest['status']='completed'
         manifest['checks']['evaluated_pose_matches_targets']=True
+        if spec.get('motor_senses'):
+            manifest['checks']['policy_angles_and_rates_match_measurements'] = True
+        if args.arm_sweep:
+            manifest['checks']['isolated_landmark_direction_and_neutral'] = True
+            manifest['checks']['opposite_arm_stayed_fixed'] = True
     except BaseException as exc:
         manifest.update(status='failed',error=str(exc))
         raise
     finally:
         manifest['frames']=len(frames)
-        write_report(path,frames) if frames else None
+        write_report(path,frames,arm=args.arm_sweep) if frames else None
         manifest['files']={p.relative_to(path).as_posix():digest(p) for p in sorted(path.rglob('*')) if p.is_file() and p.name != 'manifest.json'}
         save_manifest()
     print(json.dumps({'run':str(path.resolve()),'frames':len(frames),'checks':manifest['checks']},indent=2))
