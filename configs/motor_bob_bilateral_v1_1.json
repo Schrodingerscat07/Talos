@@ -1,0 +1,728 @@
+{
+  "format": "talos-motor-map/1.1",
+  "body_component": "Body",
+  "landmarks": [
+    "upperarm_l",
+    "lowerarm_l",
+    "hand_l",
+    "index_01_l",
+    "middle_01_l",
+    "pinky_01_l",
+    "thumb_03_l",
+    "upperarm_r",
+    "lowerarm_r",
+    "hand_r",
+    "index_01_r",
+    "middle_01_r",
+    "pinky_01_r"
+  ],
+  "channels": [
+    {
+      "name": "left_thumb_01",
+      "bone": "thumb_01_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_thumb_02",
+      "bone": "thumb_02_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_thumb_03",
+      "bone": "thumb_03_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_index_01",
+      "bone": "index_01_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_index_02",
+      "bone": "index_02_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_index_03",
+      "bone": "index_03_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_middle_01",
+      "bone": "middle_01_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_middle_02",
+      "bone": "middle_02_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_middle_03",
+      "bone": "middle_03_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_ring_01",
+      "bone": "ring_01_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_ring_02",
+      "bone": "ring_02_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_ring_03",
+      "bone": "ring_03_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_pinky_01",
+      "bone": "pinky_01_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_pinky_02",
+      "bone": "pinky_02_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_pinky_03",
+      "bone": "pinky_03_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_thumb_01",
+      "bone": "thumb_01_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_thumb_02",
+      "bone": "thumb_02_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_thumb_03",
+      "bone": "thumb_03_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_index_01",
+      "bone": "index_01_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_index_02",
+      "bone": "index_02_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_index_03",
+      "bone": "index_03_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_middle_01",
+      "bone": "middle_01_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_middle_02",
+      "bone": "middle_02_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_middle_03",
+      "bone": "middle_03_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_ring_01",
+      "bone": "ring_01_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_ring_02",
+      "bone": "ring_02_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_ring_03",
+      "bone": "ring_03_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_pinky_01",
+      "bone": "pinky_01_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_pinky_02",
+      "bone": "pinky_02_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_pinky_03",
+      "bone": "pinky_03_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "spine_01",
+      "bone": "spine_01",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "spine_02",
+      "bone": "spine_02",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "spine_03",
+      "bone": "spine_03",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "spine_04",
+      "bone": "spine_04",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "spine_05",
+      "bone": "spine_05",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_clavicle",
+      "bone": "clavicle_l",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_clavicle",
+      "bone": "clavicle_r",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "neck_lower",
+      "bone": "neck_01",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "neck_upper",
+      "bone": "neck_02",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "head",
+      "bone": "head",
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_hip",
+      "bone": "thigh_l",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_knee",
+      "bone": "calf_l",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_ankle",
+      "bone": "foot_l",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "left_toes",
+      "bone": "ball_l",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_hip",
+      "bone": "thigh_r",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_knee",
+      "bone": "calf_r",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_ankle",
+      "bone": "foot_r",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_toes",
+      "bone": "ball_r",
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "shoulder_forward",
+      "bone": "upperarm_l",
+      "axis": [
+        -0.0,
+        -0.66684806,
+        0.74519371
+      ],
+      "min_deg": -25,
+      "limit_deg": 65,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "shoulder_out",
+      "bone": "upperarm_l",
+      "axis": [
+        -0.0,
+        -0.74519371,
+        -0.66684806
+      ],
+      "min_deg": -12,
+      "limit_deg": 70,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "elbow_bend",
+      "bone": "lowerarm_l",
+      "axis": [
+        0.0,
+        -0.01852064,
+        0.99982848
+      ],
+      "min_deg": -15,
+      "limit_deg": 75,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "forearm_turn",
+      "bone": "lowerarm_l",
+      "axis": [
+        1.0,
+        -0.0,
+        -0.0
+      ],
+      "min_deg": -45,
+      "limit_deg": 45,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "wrist_bend",
+      "bone": "hand_l",
+      "axis": [
+        -0.04216487,
+        0.16268347,
+        -0.98577696
+      ],
+      "min_deg": -35,
+      "limit_deg": 35,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "wrist_radial",
+      "bone": "hand_l",
+      "axis": [
+        -0.03662657,
+        0.98573953,
+        0.16424393
+      ],
+      "min_deg": -25,
+      "limit_deg": 20,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "shoulder_twist",
+      "bone": "upperarm_l",
+      "axis": [
+        1.0,
+        -0.0,
+        -0.0
+      ],
+      "min_deg": -30,
+      "limit_deg": 30,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "pelvis",
+      "bone": "pelvis",
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "limit_deg": 15,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_shoulder_forward",
+      "bone": "upperarm_r",
+      "axis": [
+        -0.0,
+        -0.16904178,
+        0.98560889
+      ],
+      "min_deg": -25,
+      "limit_deg": 65,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_shoulder_out",
+      "bone": "upperarm_r",
+      "axis": [
+        -0.0,
+        -0.98560889,
+        -0.16904178
+      ],
+      "min_deg": -12,
+      "limit_deg": 70,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_shoulder_twist",
+      "bone": "upperarm_r",
+      "axis": [
+        1.0,
+        -0.0,
+        -0.0
+      ],
+      "min_deg": -30,
+      "limit_deg": 30,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_elbow_bend",
+      "bone": "lowerarm_r",
+      "axis": [
+        0.0,
+        -0.01153189,
+        0.99993351
+      ],
+      "min_deg": -15,
+      "limit_deg": 75,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_forearm_turn",
+      "bone": "lowerarm_r",
+      "axis": [
+        1.0,
+        0.0,
+        -0.0
+      ],
+      "min_deg": -45,
+      "limit_deg": 45,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_wrist_bend",
+      "bone": "hand_r",
+      "axis": [
+        -0.04216349,
+        0.16268438,
+        -0.98577687
+      ],
+      "min_deg": -35,
+      "limit_deg": 35,
+      "rate_deg_s": 120
+    },
+    {
+      "name": "right_wrist_radial",
+      "bone": "hand_r",
+      "axis": [
+        -0.0366269,
+        0.98573938,
+        0.16424479
+      ],
+      "min_deg": -25,
+      "limit_deg": 20,
+      "rate_deg_s": 120
+    }
+  ]
+}
