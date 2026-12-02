@@ -49,9 +49,19 @@ Invalid input returns 400; stale/wrong episode, expected step or exhausted horiz
 
 Policy observations contain 160×120 RGB PNG, heading, look pitch, displacement-derived local velocity over the last accepted interval (cm/s), and a blocked-contact flag. Heading is a supplied ideal sensor, not a learned visual estimate. `Policy.act` receives only this observation dictionary.
 
+Instances launched with `-MotorSenses` and a 1.1 motor map advertise `motor_senses: talos-joint-senses/1.0` in the specification. Their policy observation includes `proprioception.joints` with that format and two dictionaries keyed by the configured channel names. `angle_deg` measures the local rotation offset from the evaluated idle pose. `velocity_deg_s` is the change of that rotation-vector component divided by the simulated step duration (0.1 s on Bob). Reset samples the new pose and zeros rates. Read-only observations return the most recent sample.
+
+The ego camera starts at the configured eye position looking down 52°. It shows the controlled body and the avatar’s skeletal meshes loaded from a `Clothing` asset folder. The face and hair stay hidden to keep the eye view clear. The motor policy encoder returns first-person RGB and angles followed by rates in the channel order supplied by its caller. [Motor observation encoder](../talos_brain/env.py)
+
+With `-ReachTarget`, the rendered left-arm fixture advertises `reach_task` as `talos-left-hand-reach/1.0`. A reset selects one of four stationary magenta spheres or a blank scene by seed modulo five. The sphere has a 3 cm radius and collision is disabled. Its actor-relative center appears only in `privileged.reach_target_actor_cm` while visible. The ordinary policy observation supplies the image and joint readings. The evaluator scores the straight-line distance from the middle knuckle of the left hand to the sphere center.
+
+With an isolated right-arm map that supplies `middle_01_r` and no left middle knuckle, `-ReachTarget` advertises `talos-right-hand-reach/1.0`. The four sphere centers are fixed in the reference room so both hands can be compared across different starting stances. The evaluator still reports the center relative to Bob.
+
+With `-ShiftReachTarget`, the fixture advertises `talos-left-hand-reach-shift/1.0`. At reset it records the initial hand-to-target distance. On the first evaluated pose at or below half that distance, the sphere relocates once, before the next first-person capture. Seeds modulo five select sites 2→3, 2→4, 3→4, 4→3, or a stationary site 2. The controller receives ordinary RGB and joint feedback. The evaluator can recover the jump from successive privileged target centers.
+
 Privileged diagnostics contain world position, seed, obstacle position (nullable when absent), last blocking actor, supplied animation state/gait phase, and a 640×480 third-person image in rendered mode. Overview/layout routes are privileged authoring/testing tools. Their contents are never automatic policy inputs. UUIDs, timestamps and reward/truncation are control metadata.
 
-NullRHI returns no RGB and cannot meet a visual-policy or visual-review gate. A rendered recorder rejects missing/corrupt advertised images. Ego capture hides the avatar to avoid self-occlusion; observer capture displays it. Eye/observer exposure is configurable and reported. Built-in lighting is supplied assistance; authored maps supply their own lighting. Animation modes select configured matching-skeleton clips, preserve an existing Blueprint graph, or supply no animation. None establishes learned motion.
+NullRHI returns no RGB and cannot meet a visual-policy or visual-review gate. A rendered recorder rejects missing/corrupt advertised images. The default ego capture hides the avatar to avoid self-occlusion. Observer capture displays it. Eye/observer exposure is configurable and reported. Built-in lighting is supplied assistance; authored maps supply their own lighting. Animation modes select configured matching-skeleton clips, preserve an existing Blueprint graph, or supply no animation. None establishes learned motion.
 
 ## Recording and replay
 

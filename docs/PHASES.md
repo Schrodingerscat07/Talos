@@ -1,5 +1,77 @@
 # Phases and human verification gates
 
+2026-11-25 automated checkpoint. In rendered run `20261124T193533Z_fd3a8818`,
+Bob corrected all four right-hand reaches by the next 0.1 s sample. He entered
+the relocated sphere 0.4–0.6 s after the jump and held within 0.26–1.92 cm of
+its center. The four original-aim controls missed the new center by 10.68–20.22 cm.
+The stationary control held its aim. All nine trials replayed offline.
+Human review is pending. [Comparison replay](../runs/right_correction/20261124T193533Z_fd3a8818/correction-3.gif)
+
+2026-11-25 human decision. The owner accepted the right-arm control replay
+`20261124T170607Z_8124ac73` and requested right-hand correction trials before
+the planned human-movement imitation work.
+
+2026-11-24 automated checkpoint. The new bilateral map has 63 body and hand
+channels, including seven on each arm. All four additional right-arm axes
+passed isolated-direction and held-reach checks in the rendered simulator.
+Human review of this increment is pending.
+[Right-arm calibration, measurements and replays](BODY_CONTROL_CHECKLIST.md#right-arm-calibration-and-reach-test)
+
+2026-11-24 human decision. The owner approved the four isolated left-arm
+reaches in `20261124T143645Z_96f48288` and requested seven-axis right-arm
+parity with separate rendered reach tests for the four additional controls.
+
+2026-11-24 human decision. The owner accepted the paired palm-orientation replay
+`20261124T142417Z_50242bf6` with “looks good” and requested isolated reaches
+using shoulder twist, elbow bend, wrist bend and sideways wrist motion.
+
+2026-11-24 automated checkpoint. Bob reached four stationary targets with
+opposite left-forearm roll cues. At each site the two palm orientations were
+78.3–78.8° apart across the four sites, with the paired middle-knuckle
+endpoints 1.23 mm apart. All twelve trials, including neutral references,
+passed offline verification. Human review of the orientation replays is pending.
+[Measurements and replays](BODY_CONTROL_CHECKLIST.md#reaching-the-same-target-with-two-palm-orientations)
+
+2026-11-24 automated checkpoint. In four paired trials, Bob corrected his
+left-hand reach when the target jumped 12.2–26.7 cm. His hand diverged toward
+the new location on the next 0.1 s simulation step and finished 0.21–0.57 cm
+from its center. The original-aim controls reached the old site. Replaying the
+recorded eye images and joint readings reproduced the commands. Human review
+of the new correction replays is pending.
+[Correction trials and replays](BODY_CONTROL_CHECKLIST.md#correction-during-a-left-hand-reach)
+
+2026-11-24 human decision. The owner reviewed stationary reach recording
+`20261123T211646Z_0ab4a8a0`, said “looks good,” and requested a test of
+left-hand correction when the visible target moves halfway through a reach.
+
+2026-11-24 automated checkpoint. Bob reached four stationary visible targets with
+his left middle knuckle in 0.5–0.8 simulated seconds. Final center errors were
+0.21–0.57 cm. All four matched vision-disabled trials and the blank-scene trial
+held the starting pose. The offline check reproduced the recorded commands
+from saved policy inputs. Human review of the reach replays is pending.
+[Trial design, measurements and replays](BODY_CONTROL_CHECKLIST.md#visually-guided-left-hand-reaching)
+
+2026-11-24 human decision. The owner reviewed the left-arm feedback and
+first-person replay `20261123T210753Z_85e1deb1`, said “looks good,” and
+requested a test of reaching toward a visible target with the left hand.
+
+2026-11-24 automated checkpoint. Bob's controller can read measured angles and
+rates on seven left-arm axes, and its first-person camera shows the hand and
+outfit during a forward raise. The rendered sweep passed all 13 live checks.
+A scripted controller used joint feedback to reach 25° from two starting
+angles and hold the pose. Human review of the new first-person view is pending.
+[Replay, trial results and reproduction steps](BODY_CONTROL_CHECKLIST.md#left-arm-feedback-and-first-person-vision)
+
+2026-11-23 human decision. After reviewing the left-arm increment, the owner
+replied “everything looks good.” This records a visual PASS for the seven
+scripted left-arm movements in `20261123T161753Z_88be2909`. The recording
+identifies adapter SHA-256 `559cd64acf553d9501956550c45c1387549ec2fab5f7cc325c1edc033afca13c`.
+The next increment is measured joint feedback and first-person hand visibility.
+
+2026-11-23: automated verification completed for the seven-axis left-arm pose
+increment and its integration into the combined body and face map. Human
+visual review is pending. See the [left-arm recording and measurements](BODY_CONTROL_CHECKLIST.md#left-arm-implementation-and-review).
+
 2026-11-11 human decision: owner replied "pass" to the M3a combined-control
 replay `20261111T151237Z_e13cab57`. M3a accepted within its recorded scripted
 pose-control scope (55 body/hand bindings, 19 facial bindings with selected
